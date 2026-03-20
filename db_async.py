@@ -1,10 +1,10 @@
-import atexit
 import datetime
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import DateTime, Integer, String, Text, ForeignKey, create_engine, func
-from sqlalchemy.orm import DeclarativeBase, MappedColumn, mapped_column, sessionmaker, relationship
+from sqlalchemy import DateTime, Integer, String, ForeignKey, func
+from sqlalchemy.orm import DeclarativeBase, MappedColumn, mapped_column, relationship
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
 load_dotenv()
 
@@ -14,10 +14,12 @@ POSTGRES_DB = os.getenv("POSTGRES_DB", "flaskhw_db")
 POSTGRES_HOST = os.getenv("POSTGRES_HOST", "localhost")
 POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5431")
 
-PG_DSN = f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+ASYNC_PG_DSN = f"postgresql+asyncpg://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
 
-engine = create_engine(PG_DSN)
-Session = sessionmaker(bind=engine)
+
+
+engine = create_async_engine(ASYNC_PG_DSN)
+Session = async_sessionmaker(engine, expire_on_commit=False)
 
 
 class Base(DeclarativeBase):
@@ -61,5 +63,8 @@ class User(Base):
             "name": self.name
         }
 
-Base.metadata.create_all(engine)
-atexit.register(engine.dispose)
+
+async def init_db() -> None:
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
